@@ -9,6 +9,11 @@ export const userRepository = {
     return prisma.user.findUnique({ where: { phoneNumber } });
   },
 
+  findByEmail(email) {
+    if (!email) return null;
+    return prisma.user.findUnique({ where: { email } });
+  },
+
   create(data) {
     return prisma.user.create({ data });
   },

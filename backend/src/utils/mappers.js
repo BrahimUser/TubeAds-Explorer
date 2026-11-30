@@ -1,9 +1,12 @@
+import { env } from '../config/env.js';
+
 export function mapUser(user) {
   if (!user) return null;
   return {
     id: user.id,
     uid: user.id,
-    phoneNumber: user.phoneNumber,
+    phoneNumber: user.phoneNumber || null,
+    email: user.email || null,
     displayName: user.displayName,
     role: user.role.toLowerCase(),
     isPro: user.isPro,
@@ -20,6 +23,7 @@ export function mapListing(listing) {
   if (!listing) return null;
   const images = listing.images || [];
   const imageUrls = images.sort((a, b) => a.sortOrder - b.sortOrder).map((i) => i.url);
+  const aiOwnerId = env.aiDraft?.systemUserId;
   return {
     id: listing.id,
     title: listing.title,
@@ -34,6 +38,7 @@ export function mapListing(listing) {
     imageUrls,
     ownerUid: listing.ownerId,
     ownerId: listing.ownerId,
+    isAiDraft: Boolean(aiOwnerId && listing.ownerId === aiOwnerId),
     owner: listing.owner
       ? {
           displayName: listing.owner.displayName,
@@ -152,6 +157,33 @@ export function mapOrder(order) {
     orderNumber: order.orderNumber,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
+  };
+}
+
+export function mapListingComment(comment) {
+  if (!comment) return null;
+  const isGuest = !comment.authorId;
+  const author = comment.author;
+  let displayName = '';
+  if (!isGuest && author) {
+    displayName = (author.shopName || author.displayName || '').trim() || 'Member';
+  } else {
+    displayName = (comment.guestName || '').trim() || 'Guest';
+  }
+
+  return {
+    id: comment.id,
+    listingId: comment.listingId,
+    body: comment.body,
+    isGuest,
+    author: {
+      id: author?.id || null,
+      displayName,
+      shopLogoUrl: author?.shopLogoUrl || '',
+      isPro: Boolean(author?.isPro),
+    },
+    createdAt: comment.createdAt,
+    updatedAt: comment.updatedAt,
   };
 }
 

@@ -41,4 +41,28 @@ export const env = {
     privacyStatus: process.env.YOUTUBE_PRIVACY_STATUS || 'unlisted',
     categoryId: process.env.YOUTUBE_CATEGORY_ID || '22',
   },
+  external: {
+    googleCseApiKey: process.env.EXTERNAL_GOOGLE_CSE_API_KEY || '',
+    googleCseCx: process.env.EXTERNAL_GOOGLE_CSE_CX || '',
+    bingSearchApiKey: process.env.EXTERNAL_BING_SEARCH_API_KEY || '',
+    listingTtlDays: Number(process.env.EXTERNAL_LISTING_TTL_DAYS) || 30,
+  },
+  aiDraft: {
+    openaiApiKey: process.env.OPENAI_API_KEY || process.env.AI_DRAFT_API_KEY || '',
+    model: process.env.AI_DRAFT_MODEL || 'gpt-4o-mini',
+    systemUserPhone: process.env.AI_DRAFT_SYSTEM_USER_PHONE || '+212600000099',
+    systemUserId: process.env.AI_DRAFT_SYSTEM_USER_ID || 'a1000019-0000-4000-8000-000000000019',
+  },
+  oauth: {
+    google: {
+      clientId: process.env.GOOGLE_OAUTH_CLIENT_ID || '',
+      clientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET || '',
+    },
+    facebook: {
+      appId: process.env.FACEBOOK_OAUTH_APP_ID || '',
+      appSecret: process.env.FACEBOOK_OAUTH_APP_SECRET || '',
+    },
+    stateSecret: process.env.OAUTH_STATE_SECRET || process.env.JWT_ACCESS_SECRET || '',
+    frontendUrl: process.env.OAUTH_FRONTEND_URL || process.env.CORS_ORIGIN || 'http://localhost:3000',
+  },
 };

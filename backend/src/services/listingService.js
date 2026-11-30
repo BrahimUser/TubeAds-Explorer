@@ -1,5 +1,6 @@
 import { listingRepository } from '../repositories/listingRepository.js';
-import { AuthorizationError, NotFoundError, ValidationError } from '../utils/AppError.js';
+import { listingClaimService } from './listingClaimService.js';
+import { AuthorizationError, NotFoundError } from '../utils/AppError.js';
 import { mapListing } from '../utils/mappers.js';
 
 function buildWhere(query) {
@@ -105,7 +106,9 @@ export const listingService = {
     const listing = await listingRepository.findById(id);
     if (!listing) throw new NotFoundError('Listing not found');
     const updated = await listingRepository.update(id, { status: 'APPROVED' });
-    return mapListing(updated);
+    const mapped = mapListing(updated);
+    const claimUrl = await listingClaimService.issueClaimUrl(updated.id, updated.ownerId);
+    return { listing: mapped, claimUrl };
   },
 
   async reject(id) {

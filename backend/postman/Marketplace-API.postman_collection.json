@@ -119,6 +119,45 @@
             },
             "url": "{{baseUrl}}/auth/logout"
           }
+        },
+        {
+          "name": "OAuth providers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/oauth/providers"
+          }
+        },
+        {
+          "name": "OAuth start (Google)",
+          "request": {
+            "method": "GET",
+            "description": "Browser redirect to Google. Do not call from scripts expecting JSON.",
+            "url": "{{baseUrl}}/auth/oauth/google"
+          }
+        },
+        {
+          "name": "OAuth complete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.data?.accessToken) pm.collectionVariables.set('accessToken', j.data.accessToken);",
+                  "if (j.data?.refreshToken) pm.collectionVariables.set('refreshToken', j.data.refreshToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"one-time-code-from-oauth-callback\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/oauth/complete"
+          }
         }
       ]
     },

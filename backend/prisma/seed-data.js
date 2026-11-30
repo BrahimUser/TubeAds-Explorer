@@ -58,6 +58,8 @@ export const USER_IDS = {
   buyer2: 'a1000016-0000-4000-8000-000000000016',
   buyer3: 'a1000017-0000-4000-8000-000000000017',
   buyer4: 'a1000018-0000-4000-8000-000000000018',
+  /** System owner for AI-generated PENDING drafts */
+  aiDraftBot: 'a1000019-0000-4000-8000-000000000019',
 };
 
 export function buildUserFixtures(superAdminPhone) {
@@ -261,6 +263,18 @@ export function buildUserFixtures(superAdminPhone) {
       shopDescription: null,
       createdDaysAgo: 20,
       noFavorites: true,
+    },
+    {
+      id: USER_IDS.aiDraftBot,
+      phoneNumber: '+212600000099',
+      displayName: 'AI Draft Bot',
+      role: 'USER',
+      isPro: false,
+      shopName: 'AI Drafts',
+      shopLogoUrl: '',
+      shopDescription: 'System account for AI-generated listing drafts awaiting admin moderation.',
+      createdDaysAgo: 1,
+      avatarKey: null,
     },
   ];
 }

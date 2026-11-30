@@ -1,4 +1,5 @@
 import { listingService } from '../services/listingService.js';
+import { listingClaimService } from '../services/listingClaimService.js';
 import { searchService } from '../services/searchService.js';
 import { success } from '../utils/ApiResponse.js';
 
@@ -39,12 +40,22 @@ export const listingController = {
   },
 
   async approve(req, res) {
-    const listing = await listingService.approve(req.params.id);
-    return success(res, { listing }, 'Listing approved');
+    const result = await listingService.approve(req.params.id);
+    return success(res, result, 'Listing approved');
   },
 
   async reject(req, res) {
     const listing = await listingService.reject(req.params.id);
     return success(res, { listing }, 'Listing rejected');
+  },
+
+  async getClaim(req, res) {
+    const result = await listingClaimService.getByToken(req.params.token);
+    return success(res, result);
+  },
+
+  async submitClaim(req, res) {
+    const result = await listingClaimService.claimByToken(req.params.token, req.body);
+    return success(res, result, 'Listing claimed');
   },
 };

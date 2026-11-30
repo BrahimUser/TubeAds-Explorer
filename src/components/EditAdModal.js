@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import useIsAdmin from '../hooks/useIsAdmin';
 import { CATEGORIES, categoryFirestoreValue, getSortedCities } from '../services/categories';
 import { useUpdateListing } from '../mutations/useUpdateListing';
 import { useUploadFiles } from '../mutations/useUpload';
@@ -38,10 +39,12 @@ export default function EditAdModal({ open, ad, onClose, onSaved }) {
   const { t, i18n } = useTranslation();
   const sortedCities = useMemo(() => getSortedCities(t, i18n.language), [t, i18n.language]);
   const { user } = useAuth();
+  const { isAdmin } = useIsAdmin();
   const updateListing = useUpdateListing();
   const uploadFiles = useUploadFiles();
   const uploadVideo = useUploadVideo();
   const isOwner = !!user && !!ad && user.uid === ad.ownerUid;
+  const canEdit = isOwner || isAdmin;
 
   const initial = useMemo(() => {
     const imageUrls = Array.isArray(ad?.imageUrls)
@@ -168,7 +171,7 @@ export default function EditAdModal({ open, ad, onClose, onSaved }) {
   async function onSubmit(e) {
     e.preventDefault();
     if (!ad?.id) return;
-    if (!isOwner) {
+    if (!canEdit) {
       setError(t('editAd.notOwner'));
       return;
     }
@@ -271,7 +274,9 @@ export default function EditAdModal({ open, ad, onClose, onSaved }) {
         </div>
 
         <form onSubmit={onSubmit} className={`max-h-[calc(90vh-4rem)] space-y-4 overflow-y-auto p-5 ${fieldDisabled}`}>
-          <p className="text-xs text-slate-500">{t('editAd.pendingHint')}</p>
+          <p className="text-xs text-slate-500">
+            {isAdmin && !isOwner ? t('editAd.adminHint') : t('editAd.pendingHint')}
+          </p>
 
           <label className="block">
             <div className="text-xs font-semibold text-slate-700">{t('createAd.fieldTitle')}</div>

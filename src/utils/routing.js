@@ -1,20 +1,45 @@
-import { FOOTER_INFO_PATHS } from '../constants/footerLinks';
+import { FOOTER_INFO_PATHS } from "../constants/footerLinks";
 
-export function normalizePathname(pathname = '/') {
-  if (!pathname || pathname === '') return '/';
-  const trimmed = pathname.replace(/\/+$/, '');
-  return trimmed === '' ? '/' : trimmed;
+export function normalizePathname(pathname = "/") {
+  if (!pathname || pathname === "") return "/";
+  const trimmed = pathname.replace(/\/+$/, "");
+  return trimmed === "" ? "/" : trimmed;
 }
 
-export const ADMIN_DASHBOARD_PATH = '/admin/dashboard';
+export const ADMIN_DASHBOARD_PATH = "/admin/dashboard";
 
-export const LISTINGS_PAGE_PATH = '/listings';
+export const LISTINGS_PAGE_PATH = "/listings";
 
-export const SELLERS_PAGE_PATH = '/sellers';
+export const SELLERS_PAGE_PATH = "/sellers";
 
-export const MY_ADS_PAGE_PATH = '/my-ads';
+export const MY_ADS_PAGE_PATH = "/my-ads";
 
-export const MY_FAVOURITES_PAGE_PATH = '/my-favourites';
+export const MY_FAVOURITES_PAGE_PATH = "/my-favourites";
+
+export const OAUTH_CALLBACK_PATH = "/oauth/callback";
+
+const CLAIM_PATH_RE = /^\/claim\/([^/]+)$/;
+
+/** `/claim/:token` — one-time AI-draft seller claim / edit link */
+export function matchClaimPath(pathname) {
+  const p = normalizePathname(pathname);
+  const m = p.match(CLAIM_PATH_RE);
+  if (!m) return null;
+  try {
+    return { token: decodeURIComponent(m[1]) };
+  } catch {
+    return { token: m[1] };
+  }
+}
+
+export function claimPathForToken(token) {
+  if (!token) return "/";
+  return `/claim/${encodeURIComponent(token)}`;
+}
+
+export function isOAuthCallbackPath(pathname) {
+  return normalizePathname(pathname) === OAUTH_CALLBACK_PATH;
+}
 
 export function isListingsPagePath(pathname) {
   return normalizePathname(pathname) === LISTINGS_PAGE_PATH;
@@ -49,7 +74,7 @@ export function matchShopPath(pathname) {
 }
 
 export function shopPathForUser(userId) {
-  if (!userId) return '/';
+  if (!userId) return "/";
   return `/shop/${encodeURIComponent(userId)}`;
 }
 
@@ -68,8 +93,27 @@ export function matchListingPath(pathname) {
 }
 
 export function listingPathForId(listingId) {
-  if (!listingId) return '/';
+  if (!listingId) return "/";
   return `/listing/${encodeURIComponent(listingId)}`;
+}
+
+const EXTERNAL_LISTING_PATH_RE = /^\/external-listing\/([^/]+)$/;
+
+/** `/external-listing/:id` — external marketplace PDP */
+export function matchExternalListingPath(pathname) {
+  const p = normalizePathname(pathname);
+  const m = p.match(EXTERNAL_LISTING_PATH_RE);
+  if (!m) return null;
+  try {
+    return { listingId: decodeURIComponent(m[1]) };
+  } catch {
+    return { listingId: m[1] };
+  }
+}
+
+export function externalListingPathForId(listingId) {
+  if (!listingId) return "/";
+  return `/external-listing/${encodeURIComponent(listingId)}`;
 }
 
 const CHECKOUT_PATH_RE = /^\/checkout\/([^/]+)$/;
@@ -88,7 +132,7 @@ export function matchCheckoutPath(pathname) {
 
 /** @deprecated Use listing PDP + chat; kept for bookmarks / old links. */
 export function checkoutPathForListing(listingId) {
-  if (!listingId) return '/';
+  if (!listingId) return "/";
   return `/checkout/${encodeURIComponent(listingId)}`;
 }
 
@@ -102,11 +146,11 @@ export function subscribePathname(onChange) {
   function handler() {
     onChange(normalizePathname(window.location.pathname));
   }
-  window.addEventListener('popstate', handler);
-  return () => window.removeEventListener('popstate', handler);
+  window.addEventListener("popstate", handler);
+  return () => window.removeEventListener("popstate", handler);
 }
 
 export function pushPath(nextPathname) {
   const next = normalizePathname(nextPathname);
-  window.history.pushState({}, '', next);
+  window.history.pushState({}, "", next);
 }

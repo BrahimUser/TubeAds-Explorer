@@ -1,8 +1,12 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { APP_NAME } from './constants/branding';
+import { OAUTH_CALLBACK_PATH, isOAuthCallbackPath } from './utils/routing';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+test('branding is configured', () => {
+  expect(APP_NAME).toEqual(expect.any(String));
+  expect(APP_NAME.length).toBeGreaterThan(0);
+});
+
+test('oauth callback path is recognized', () => {
+  expect(isOAuthCallbackPath(OAUTH_CALLBACK_PATH)).toBe(true);
+  expect(isOAuthCallbackPath('/')).toBe(false);
 });

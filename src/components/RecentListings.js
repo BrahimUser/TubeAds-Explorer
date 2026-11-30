@@ -12,6 +12,7 @@ import { SITE_GUTTER_CLASS, SITE_MAX_WIDTH_CLASS } from '../constants/layout';
 import { useAuth } from '../context/AuthContext';
 import { useSellerProfiles } from '../queries/useUsers';
 import { useApprovedListings } from '../queries/useListings';
+import { useExternalListings, useExternalPublicConfig } from '../queries/useExternalListings';
 import { useFavoriteIds } from '../queries/useFavorites';
 import {
   ANNONCES_COLLECTION,
@@ -20,6 +21,7 @@ import {
   adMatchesSelectedCategory,
 } from '../services/listings';
 import AdCard from './AdCard';
+import ExternalListingCard from './ExternalListingCard';
 import PopularNowSidebar from './sidebars/PopularNowSidebar';
 import TopSellersSidebar from './sidebars/TopSellersSidebar';
 import { Icon } from './Icons';
@@ -41,6 +43,7 @@ export default function RecentListings({
   onRequireLogin,
   onPlay,
   onOpenListing,
+  onOpenExternalListing,
   onEdit,
   onVisitShop,
   previewLimit = null,
@@ -53,6 +56,32 @@ export default function RecentListings({
   const { data: ads = [], isLoading, isError, error } = useApprovedListings();
   const { data: favIds = new Set() } = useFavoriteIds(user?.uid, { enabled: !!user });
   const [page, setPage] = useState(1);
+  const [externalPage, setExternalPage] = useState(1);
+
+  const { data: extConfig } = useExternalPublicConfig(category || null);
+  const externalActive =
+    !!category &&
+    extConfig?.globalEnabled &&
+    extConfig?.categoryEnabled &&
+    (extConfig.displayMode === 'BOTH' || extConfig.displayMode === 'EXTERNAL_ONLY');
+  const ownVisible =
+    !extConfig?.globalEnabled ||
+    !category ||
+    !extConfig.categoryEnabled ||
+    extConfig.displayMode === 'BOTH' ||
+    extConfig.displayMode === 'OWN_ONLY';
+
+  const extLimit = extConfig?.maxListings ?? 5;
+  const { data: extListData, isError: extError } = useExternalListings(
+    { categoryId: category, page: externalPage, limit: extLimit },
+    { enabled: externalActive },
+  );
+  const externalItems = extListData?.items ?? [];
+  const extPagination = extListData?.pagination;
+
+  useEffect(() => {
+    setExternalPage(1);
+  }, [category, cityFilter]);
 
   const status = isLoading ? 'loading' : isError ? 'error' : 'ready';
 
@@ -154,6 +183,65 @@ export default function RecentListings({
     ? (ad) => onPlay?.(ad, visibleAds)
     : onPlay;
 
+  const renderExternalSection = () => {
+    if (!externalActive) return null;
+    const previewCap = isHomePreview ? Math.min(3, extLimit) : externalItems.length;
+    const items = isHomePreview ? externalItems.slice(0, previewCap) : externalItems;
+    if (!extError && items.length === 0 && !isHomePreview) return null;
+
+    const extTotalPages = extPagination?.totalPages ?? 1;
+    const extSafePage = Math.min(externalPage, Math.max(1, extTotalPages));
+
+    return (
+      <div className={isHomePreview ? 'mt-10' : 'mt-12'}>
+        <header className="mb-4">
+          <h3 className="text-lg font-extrabold text-slate-900">{t('externalListing.sectionTitle')}</h3>
+          <p className="mt-1 text-sm text-slate-600">{t('externalListing.sectionSubtitle')}</p>
+        </header>
+        {extError ? (
+          <p className="text-sm text-slate-500">{t('externalListing.loadError')}</p>
+        ) : items.length === 0 ? (
+          <p className="text-sm text-slate-500">{t('externalListing.empty')}</p>
+        ) : (
+          <div className={gridClass}>
+            {items.map((listing) => (
+              <ExternalListingCard
+                key={listing.id}
+                listing={listing}
+                onOpenDetail={onOpenExternalListing}
+              />
+            ))}
+          </div>
+        )}
+        {!isHomePreview && extTotalPages > 1 ? (
+          <Pagination
+            page={extSafePage}
+            pageCount={extTotalPages}
+            onChange={(p) => {
+              setExternalPage(p);
+              document.getElementById('external-listings-block')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+          />
+        ) : null}
+        {extConfig?.browseLinks?.length ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {extConfig.browseLinks.map((link) => (
+              <a
+                key={link.sourceId}
+                href={link.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-bold text-violet-700 hover:underline"
+              >
+                {t('externalListing.browseMore', { source: link.sourceName })}
+              </a>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
   const renderGrid = () => (
     <div className={gridClass}>
       {visibleAds.map((ad) => (
@@ -188,8 +276,11 @@ export default function RecentListings({
             {renderHeader()}
             {status === 'loading' && <SkeletonGrid count={previewLimit} gridClass={HOME_GRID_CLASS} />}
             {status === 'error' && renderError()}
-            {status === 'ready' && filtered.length === 0 && renderEmpty()}
-            {status === 'ready' && filtered.length > 0 && renderGrid()}
+            {status === 'ready' && filtered.length === 0 && !externalActive && renderEmpty()}
+            {status === 'ready' && filtered.length > 0 && ownVisible && renderGrid()}
+            {status === 'ready' && (
+              <div id="external-listings-block">{renderExternalSection()}</div>
+            )}
           </div>
           <aside className="flex min-w-0 flex-col gap-6 lg:col-span-3 lg:sticky lg:top-24 lg:self-start">
             <PopularNowSidebar
@@ -217,8 +308,9 @@ export default function RecentListings({
       {renderHeader()}
       {status === 'loading' && <SkeletonGrid count={PAGE_SIZE} />}
       {status === 'error' && renderError()}
-      {status === 'ready' && filtered.length === 0 && renderEmpty()}
-      {status === 'ready' && filtered.length > 0 && (
+      {status === 'ready' && filtered.length === 0 && !externalActive && renderEmpty()}
+      {status === 'ready' && filtered.length === 0 && externalActive && ownVisible && renderEmpty()}
+      {status === 'ready' && ownVisible && filtered.length > 0 && (
         <>
           {renderGrid()}
           <Pagination
@@ -231,6 +323,9 @@ export default function RecentListings({
             }}
           />
         </>
+      )}
+      {status === 'ready' && (
+        <div id="external-listings-block">{renderExternalSection()}</div>
       )}
     </section>
   );

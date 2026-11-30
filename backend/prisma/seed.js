@@ -25,6 +25,7 @@ import {
   resetDatabase,
   logCounts,
 } from './seed-utils.js';
+import { seedExternalConfig } from './seed-external-config.js';
 
 dotenv.config();
 
@@ -541,8 +542,9 @@ async function main() {
   const orders = await seedOrders(users, listings);
   const notifications = await seedNotifications(users, threads, orders, listings);
   const refreshTokens = await seedRefreshTokens(users);
-
   const participantCount = threads.length * 2;
+
+  await seedExternalConfig(prisma);
 
   logCounts('Seed complete — record counts:', {
     users: await prisma.user.count(),

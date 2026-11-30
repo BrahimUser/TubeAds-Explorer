@@ -33,3 +33,27 @@ export const updateListingValidator = [
   body('title').optional().trim().notEmpty(),
   body('priceCents').optional().isInt({ min: 0 }),
 ];
+
+export const claimTokenValidator = [
+  param('token')
+    .trim()
+    .isLength({ min: 32, max: 128 })
+    .withMessage('Invalid claim token')
+    .matches(/^[a-fA-F0-9]+$/)
+    .withMessage('Invalid claim token'),
+];
+
+export const claimListingValidator = [
+  ...claimTokenValidator,
+  body('phone').trim().notEmpty().withMessage('Phone is required'),
+  body('password')
+    .isString()
+    .isLength({ min: 6 })
+    .withMessage('Password must be at least 6 characters.'),
+  body('title').optional().trim().notEmpty(),
+  body('priceCents').optional().isInt({ min: 0 }),
+  body('description').optional().isString(),
+  body('category').optional().isString(),
+  body('city').optional().isString(),
+  body('currency').optional().isString(),
+];

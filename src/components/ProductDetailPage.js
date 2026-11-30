@@ -14,6 +14,7 @@ import { SITE_GUTTER_CLASS, SITE_MAX_WIDTH_CLASS } from '../constants/layout';
 import { DEFAULT_LANGUAGE } from '../i18n';
 import { Icon } from './Icons';
 import CallSellerModal from './CallSellerModal';
+import ListingComments from './ListingComments';
 
 const CURRENCY_SUFFIX = { MAD: 'MAD', EUR: '€', USD: '$' };
 const PRICE_LOCALE_FOR_LANG = { fr: 'fr-FR', en: 'en-US', ar: 'ar-MA' };
@@ -408,6 +409,8 @@ export default function ProductDetailPage({
                 </dl>
               </section>
             )}
+
+            <ListingComments listingId={listingId} />
           </div>
 
           <aside className="min-w-0 space-y-5 lg:sticky lg:top-24 lg:self-start">

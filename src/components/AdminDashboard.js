@@ -5,11 +5,14 @@ import useIsAdmin from '../hooks/useIsAdmin';
 import { usePendingListings } from '../queries/useListings';
 import { useApproveListing, useRejectListing } from '../mutations/useModerateListing';
 import { pushPath } from '../utils/routing';
+import { notifyOwnerAfterAiDraftApproved } from '../utils/notifyMarketplaceOwner';
 import AdminModerationCard from './AdminModerationCard';
 import AdminModerationConfirmDialog from './AdminModerationConfirmDialog';
 import AdminToast from './AdminToast';
+import EditAdModal from './EditAdModal';
 import { Icon } from './Icons';
 import VideoPlayerModal from './VideoPlayerModal';
+import ExternalListingsAdmin from './admin/ExternalListingsAdmin';
 
 export default function AdminDashboard({ onRequireLogin, onNavigateHome }) {
   const { t } = useTranslation();
@@ -21,6 +24,7 @@ export default function AdminDashboard({ onRequireLogin, onNavigateHome }) {
   const approveListing = useApproveListing();
   const rejectListing = useRejectListing();
   const [videoAd, setVideoAd] = useState(null);
+  const [editingAd, setEditingAd] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [toast, setToast] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -40,15 +44,31 @@ export default function AdminDashboard({ onRequireLogin, onNavigateHome }) {
     if (!adId) return false;
     setActionError(null);
     try {
-      if (kind === 'approve') await approveListing.mutateAsync(adId);
+      let approveResult = null;
+      if (kind === 'approve') approveResult = await approveListing.mutateAsync(adId);
       else await rejectListing.mutateAsync(adId);
-      setToast({
-        tone: 'success',
-        message:
-          kind === 'approve'
+
+      if (kind === 'approve' && ad.isAiDraft) {
+        const messenger = await notifyOwnerAfterAiDraftApproved(ad, {
+          claimUrl: approveResult?.claimUrl || '',
+        });
+        setToast({
+          tone: 'success',
+          message: messenger.skipped
             ? t('adminModeration.approvedSuccess', { title: ad.title || t('common.untitled') })
-            : t('adminModeration.rejectedSuccess', { title: ad.title || t('common.untitled') }),
-      });
+            : t('adminModeration.approvedAndMessengerOpened', {
+                title: ad.title || t('common.untitled'),
+              }),
+        });
+      } else {
+        setToast({
+          tone: 'success',
+          message:
+            kind === 'approve'
+              ? t('adminModeration.approvedSuccess', { title: ad.title || t('common.untitled') })
+              : t('adminModeration.rejectedSuccess', { title: ad.title || t('common.untitled') }),
+        });
+      }
       return true;
     } catch (e) {
       const message = String(e?.message || e);
@@ -178,6 +198,7 @@ export default function AdminDashboard({ onRequireLogin, onNavigateHome }) {
                   locked={locked}
                   onApprove={() => requestAction(ad, 'approve')}
                   onReject={() => requestAction(ad, 'reject')}
+                  onEdit={() => setEditingAd(ad)}
                   onPlayVideo={setVideoAd}
                 />
               );
@@ -199,6 +220,21 @@ export default function AdminDashboard({ onRequireLogin, onNavigateHome }) {
 
       <AdminToast message={toast?.message} tone={toast?.tone} onDismiss={() => setToast(null)} />
       <VideoPlayerModal open={!!videoAd} ad={videoAd} onClose={() => setVideoAd(null)} />
+      <EditAdModal
+        open={!!editingAd}
+        ad={editingAd}
+        onClose={() => setEditingAd(null)}
+        onSaved={() => {
+          setToast({
+            tone: 'success',
+            message: t('adminModeration.editedSuccess', {
+              title: editingAd?.title || t('common.untitled'),
+            }),
+          });
+          setEditingAd(null);
+        }}
+      />
+      <ExternalListingsAdmin />
     </div>
   );
 }

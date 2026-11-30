@@ -58,6 +58,7 @@ export default function AdminModerationCard({
   locked,
   onApprove,
   onReject,
+  onEdit,
   onPlayVideo,
 }) {
   const { t, i18n } = useTranslation();
@@ -95,6 +96,11 @@ export default function AdminModerationCard({
               <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-900 ring-1 ring-amber-200">
                 {t('adminModeration.pendingReview')}
               </span>
+              {ad.isAiDraft ? (
+                <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-violet-900 ring-1 ring-violet-200">
+                  {t('adminModeration.aiDraftBadge')}
+                </span>
+              ) : null}
               <span className="inline-flex items-center gap-1 text-xs text-slate-500">
                 <Icon name="clock" className="h-3.5 w-3.5" />
                 {t('adminModeration.submitted')} {submittedAt}
@@ -129,6 +135,15 @@ export default function AdminModerationCard({
               ) : null}
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={locked}
+                className="inline-flex min-w-[8.5rem] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 sm:flex-none"
+                onClick={onEdit}
+              >
+                <Icon name="fileText" className="h-4 w-4" />
+                {t('adminModeration.edit')}
+              </button>
               <button
                 type="button"
                 disabled={locked}

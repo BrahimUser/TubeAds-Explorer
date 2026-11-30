@@ -1,40 +1,51 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { QueryClientProvider } from '@tanstack/react-query';
-import { queryClient } from './api/queryClient';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { fetchAuthMe } from './queries/useAuth';
-import { queryKeys } from './queries/keys';
-import { getOrCreateChatThreadForAd } from './services/chat';
-import { getAd } from './services/listings';
-import { LoadingProvider } from './context/LoadingContext';
-import Header from './components/Header';
-import Home, { HOME_LISTINGS_PREVIEW } from './components/Home';
-import Footer from './components/Footer';
-import FooterInfoPage from './components/FooterInfoPage';
-import LoginModal from './components/LoginModal';
-import MessagesDrawer from './components/MessagesDrawer';
-import MyAdsPage from './components/MyAdsPage';
-import MyFavouritesPage from './components/MyFavouritesPage';
-import VideoPlayerModal from './components/VideoPlayerModal';
-import EditAdModal from './components/EditAdModal';
-import CreateAdModal from './components/CreateAdModal';
-import AdminDashboard from './components/AdminDashboard';
-import ShopPage from './components/ShopPage';
-import ProductDetailPage from './components/ProductDetailPage';
-import TopSellersPage from './components/TopSellersPage';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "./api/queryClient";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { fetchAuthMe } from "./queries/useAuth";
+import { queryKeys } from "./queries/keys";
+import { getOrCreateChatThreadForAd } from "./services/chat";
+import { getAd } from "./services/listings";
+import { LoadingProvider } from "./context/LoadingContext";
+import Header from "./components/Header";
+import Home, { HOME_LISTINGS_PREVIEW } from "./components/Home";
+import Footer from "./components/Footer";
+import FooterInfoPage from "./components/FooterInfoPage";
+import LoginModal from "./components/LoginModal";
+import OAuthCallbackPage from "./components/OAuthCallbackPage";
+import ListingClaimPage from "./components/ListingClaimPage";
+import MessagesDrawer from "./components/MessagesDrawer";
+import MyAdsPage from "./components/MyAdsPage";
+import MyFavouritesPage from "./components/MyFavouritesPage";
+import VideoPlayerModal from "./components/VideoPlayerModal";
+import EditAdModal from "./components/EditAdModal";
+import CreateAdModal from "./components/CreateAdModal";
+import AdminDashboard from "./components/AdminDashboard";
+import ShopPage from "./components/ShopPage";
+import ProductDetailPage from "./components/ProductDetailPage";
+import ExternalProductDetailPage from "./components/ExternalProductDetailPage";
+import TopSellersPage from "./components/TopSellersPage";
 import {
   DEFAULT_LANGUAGE,
   LOCALE_STORAGE_KEY,
   SUPPORTED_LANGUAGES,
   applyLanguageToDocument,
   isRtlLanguage,
-} from './i18n';
+} from "./i18n";
 import {
   isAdminDashboardPath,
   matchShopPath,
   matchListingPath,
+  matchExternalListingPath,
   listingPathForId,
+  externalListingPathForId,
   matchCheckoutPath,
   matchFooterInfoPath,
   normalizePathname,
@@ -50,10 +61,12 @@ import {
   isSellersPagePath,
   isMyAdsPagePath,
   isMyFavouritesPagePath,
-} from './utils/routing';
+  isOAuthCallbackPath,
+  matchClaimPath,
+} from "./utils/routing";
 
-const LISTING_PDP_RETURN_KEY = 'marketplace-listing-pdp-return';
-const LOGIN_RETURN_PATH_KEY = 'marketplace-login-return-path';
+const LISTING_PDP_RETURN_KEY = "marketplace-listing-pdp-return";
+const LOGIN_RETURN_PATH_KEY = "marketplace-login-return-path";
 
 export default function App() {
   return (
@@ -70,16 +83,18 @@ export default function App() {
 function Shell() {
   const { user } = useAuth();
   const { i18n } = useTranslation();
-  const [pathname, setPathname] = useState(() => normalizePathname(window.location.pathname));
-  const [page, setPage] = useState('listings');
+  const [pathname, setPathname] = useState(() =>
+    normalizePathname(window.location.pathname),
+  );
+  const [page, setPage] = useState("listings");
   const [navId, setNavId] = useState(() => {
-    if (typeof window === 'undefined') return 'home';
+    if (typeof window === "undefined") return "home";
     return isListingsPagePath(normalizePathname(window.location.pathname))
-      ? 'listings'
-      : 'home';
+      ? "listings"
+      : "home";
   });
   const [locale, setLocaleState] = useState(() => {
-    if (typeof window === 'undefined') return DEFAULT_LANGUAGE;
+    if (typeof window === "undefined") return DEFAULT_LANGUAGE;
     const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (saved && SUPPORTED_LANGUAGES.includes(saved)) return saved;
     return i18n.language && SUPPORTED_LANGUAGES.includes(i18n.language)
@@ -115,16 +130,16 @@ function Shell() {
       setLocaleState((prev) => (prev === lang ? prev : lang));
       applyLanguageToDocument(lang);
     }
-    i18n.on('languageChanged', onLanguageChanged);
-    return () => i18n.off('languageChanged', onLanguageChanged);
+    i18n.on("languageChanged", onLanguageChanged);
+    return () => i18n.off("languageChanged", onLanguageChanged);
   }, [i18n]);
 
   const isRtl = isRtlLanguage(locale);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState(null);
   const [cityFilter, setCityFilter] = useState(null);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [loginAuthIntent, setLoginAuthIntent] = useState('signin');
+  const [loginAuthIntent, setLoginAuthIntent] = useState("signin");
   const [messagesOpen, setMessagesOpen] = useState(false);
   const [messagesThreadId, setMessagesThreadId] = useState(null);
   const [videoSession, setVideoSession] = useState(null);
@@ -134,26 +149,31 @@ function Shell() {
 
   const openVideoPlayer = useCallback((ad, playlist) => {
     if (!ad) return;
-    const list = Array.isArray(playlist) && playlist.length > 0 ? playlist : [ad];
-    const index = Math.max(0, list.findIndex((a) => a.id === ad.id));
+    const list =
+      Array.isArray(playlist) && playlist.length > 0 ? playlist : [ad];
+    const index = Math.max(
+      0,
+      list.findIndex((a) => a.id === ad.id),
+    );
     setVideoSession({ ad: list[index] ?? ad, playlist: list, index });
   }, []);
 
   const setVideoIndex = useCallback((index) => {
     setVideoSession((s) => {
       if (!s?.playlist?.length) return s;
-      const next = ((index % s.playlist.length) + s.playlist.length) % s.playlist.length;
+      const next =
+        ((index % s.playlist.length) + s.playlist.length) % s.playlist.length;
       return { ...s, index: next, ad: s.playlist[next] };
     });
   }, []);
 
   const openMessages = useCallback((threadId) => {
-    if (threadId && typeof threadId === 'string') {
+    if (threadId && typeof threadId === "string") {
       setMessagesThreadId(threadId);
     } else {
       setMessagesThreadId(null);
     }
-    setNavId('messages');
+    setNavId("messages");
     setMessagesOpen(true);
   }, []);
 
@@ -162,7 +182,7 @@ function Shell() {
     setMessagesThreadId(null);
   }, []);
 
-  const openLoginModal = useCallback((intent = 'signin') => {
+  const openLoginModal = useCallback((intent = "signin") => {
     try {
       sessionStorage.setItem(
         LOGIN_RETURN_PATH_KEY,
@@ -171,11 +191,14 @@ function Shell() {
     } catch {
       /* private mode / quota */
     }
-    setLoginAuthIntent(intent === 'signup' ? 'signup' : 'signin');
+    setLoginAuthIntent(intent === "signup" ? "signup" : "signin");
     setLoginOpen(true);
   }, []);
 
-  const requireLogin = useCallback(() => openLoginModal('signin'), [openLoginModal]);
+  const requireLogin = useCallback(
+    () => openLoginModal("signin"),
+    [openLoginModal],
+  );
 
   const clearPendingAuthAction = useCallback(() => {
     pendingAuthActionRef.current = null;
@@ -187,8 +210,8 @@ function Shell() {
         requireLogin();
         return;
       }
-      pendingAuthActionRef.current = { type: 'contactSeller', listingId };
-      openLoginModal('signup');
+      pendingAuthActionRef.current = { type: "contactSeller", listingId };
+      openLoginModal("signup");
     },
     [openLoginModal, requireLogin],
   );
@@ -202,8 +225,8 @@ function Shell() {
   }, [user, requireLogin]);
 
   const resetPathToHome = useCallback(() => {
-    pushPath('/');
-    setPathname(normalizePathname('/'));
+    pushPath("/");
+    setPathname(normalizePathname("/"));
   }, []);
 
   const goShop = useCallback((uid) => {
@@ -216,9 +239,9 @@ function Shell() {
   const goListingsPage = useCallback(() => {
     pushPath(LISTINGS_PAGE_PATH);
     setPathname(normalizePathname(LISTINGS_PAGE_PATH));
-    setNavId('listings');
-    setPage('listings');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setNavId("listings");
+    setPage("listings");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   const goAdminDashboard = useCallback(() => {
@@ -230,7 +253,7 @@ function Shell() {
     if (!adId) return;
     try {
       const cur = normalizePathname(window.location.pathname);
-      if (!matchListingPath(cur)) {
+      if (!matchListingPath(cur) && !matchExternalListingPath(cur)) {
         sessionStorage.setItem(LISTING_PDP_RETURN_KEY, cur);
       }
     } catch {
@@ -242,13 +265,31 @@ function Shell() {
     window.scrollTo(0, 0);
   }, []);
 
+  const goExternalListingDetail = useCallback((listingOrId) => {
+    const id =
+      typeof listingOrId === "string" ? listingOrId : listingOrId?.id;
+    if (!id) return;
+    try {
+      const cur = normalizePathname(window.location.pathname);
+      if (!matchListingPath(cur) && !matchExternalListingPath(cur)) {
+        sessionStorage.setItem(LISTING_PDP_RETURN_KEY, cur);
+      }
+    } catch {
+      /* ignore */
+    }
+    const path = externalListingPathForId(id);
+    pushPath(path);
+    setPathname(normalizePathname(path));
+    window.scrollTo(0, 0);
+  }, []);
+
   const closeListingDetail = useCallback(() => {
-    let ret = '/';
+    let ret = "/";
     try {
       const stored = sessionStorage.getItem(LISTING_PDP_RETURN_KEY);
       if (stored) {
         const n = normalizePathname(stored);
-        if (!matchListingPath(n)) ret = n;
+        if (!matchListingPath(n) && !matchExternalListingPath(n)) ret = n;
       }
       sessionStorage.removeItem(LISTING_PDP_RETURN_KEY);
     } catch {
@@ -256,26 +297,26 @@ function Shell() {
     }
     pushPath(ret);
     setPathname(normalizePathname(ret));
-    if (isListingsPagePath(normalizePathname(ret))) setNavId('listings');
-    else if (normalizePathname(ret) === '/') setNavId('home');
+    if (isListingsPagePath(normalizePathname(ret))) setNavId("listings");
+    else if (normalizePathname(ret) === "/") setNavId("home");
     window.scrollTo(0, 0);
   }, []);
 
   const goSellersPage = useCallback(() => {
     pushPath(SELLERS_PAGE_PATH);
     setPathname(normalizePathname(SELLERS_PAGE_PATH));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   const goHome = useCallback(() => {
     resetPathToHome();
-    setPage('listings');
-    setNavId('home');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setPage("listings");
+    setNavId("home");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [resetPathToHome]);
 
   const navigateToPath = useCallback((nextPath) => {
-    const next = normalizePathname(nextPath || '/');
+    const next = normalizePathname(nextPath || "/");
     pushPath(next);
     setPathname(next);
     window.scrollTo(0, 0);
@@ -286,7 +327,7 @@ function Shell() {
     pendingAuthActionRef.current = null;
     if (!action) return;
 
-    if (action.type === 'contactSeller' && action.listingId) {
+    if (action.type === "contactSeller" && action.listingId) {
       try {
         const session = await queryClient.fetchQuery({
           queryKey: queryKeys.auth.me(),
@@ -303,7 +344,7 @@ function Shell() {
         queryClient.invalidateQueries({ queryKey: queryKeys.chat.all });
         openMessages(threadId);
       } catch (err) {
-        console.error('resumePendingAuthAction contactSeller', err);
+        console.error("resumePendingAuthAction contactSeller", err);
         openMessages();
       }
     }
@@ -311,7 +352,7 @@ function Shell() {
 
   /** After phone sign-in: return to the page the user was on, or home. */
   const navigateAfterPhoneLogin = useCallback(() => {
-    let path = '/';
+    let path = "/";
     try {
       const stored = sessionStorage.getItem(LOGIN_RETURN_PATH_KEY);
       sessionStorage.removeItem(LOGIN_RETURN_PATH_KEY);
@@ -319,31 +360,31 @@ function Shell() {
     } catch {
       /* ignore */
     }
-    if (!path) path = '/';
+    if (!path) path = "/";
     pushPath(path);
     setPathname(path);
-    if (path === '/' || path === '') {
-      setPage('listings');
-      setNavId('home');
+    if (path === "/" || path === "") {
+      setPage("listings");
+      setNavId("home");
     } else if (isListingsPagePath(path)) {
-      setPage('listings');
-      setNavId('listings');
+      setPage("listings");
+      setNavId("listings");
     } else if (matchListingPath(path)?.listingId) {
-      setPage('listings');
+      setPage("listings");
     } else if (matchCheckoutPath(path)?.listingId) {
-      setPage('listings');
+      setPage("listings");
     } else if (isSellersPagePath(path)) {
-      setPage('listings');
+      setPage("listings");
     } else if (isAdminDashboardPath(path)) {
-      setPage('listings');
+      setPage("listings");
     } else if (matchShopPath(path)?.userId) {
-      setPage('listings');
+      setPage("listings");
     } else if (matchFooterInfoPath(path)) {
-      setPage('listings');
+      setPage("listings");
     } else if (isMyAdsPagePath(path)) {
-      setPage('listings');
+      setPage("listings");
     } else if (isMyFavouritesPagePath(path)) {
-      setPage('listings');
+      setPage("listings");
     }
     window.scrollTo(0, 0);
   }, []);
@@ -378,7 +419,9 @@ function Shell() {
 
   function scrollToId(id) {
     requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document
+        .getElementById(id)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
 
@@ -396,7 +439,7 @@ function Shell() {
       resetPathToHome();
     }
 
-    if (id === 'messages') {
+    if (id === "messages") {
       if (!user) {
         requireLogin();
         return;
@@ -405,53 +448,53 @@ function Shell() {
       return;
     }
 
-    if (id === 'myads') {
+    if (id === "myads") {
       if (!user) {
         requireLogin();
         return;
       }
       pushPath(MY_ADS_PAGE_PATH);
       setPathname(normalizePathname(MY_ADS_PAGE_PATH));
-      setNavId('myads');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setNavId("myads");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
-    if (id === 'myfavourites') {
+    if (id === "myfavourites") {
       if (!user) {
         requireLogin();
         return;
       }
       pushPath(MY_FAVOURITES_PAGE_PATH);
       setPathname(normalizePathname(MY_FAVOURITES_PAGE_PATH));
-      setNavId('myfavourites');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setNavId("myfavourites");
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
-    setPage('listings');
-    if (id === 'home') {
-      if (normalizePathname(pathname) !== '/') {
-        pushPath('/');
-        setPathname(normalizePathname('/'));
+    setPage("listings");
+    if (id === "home") {
+      if (normalizePathname(pathname) !== "/") {
+        pushPath("/");
+        setPathname(normalizePathname("/"));
       }
-      setNavId('home');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (id === 'categories') {
-      if (normalizePathname(pathname) !== '/') {
-        pushPath('/');
-        setPathname(normalizePathname('/'));
+      setNavId("home");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (id === "categories") {
+      if (normalizePathname(pathname) !== "/") {
+        pushPath("/");
+        setPathname(normalizePathname("/"));
       }
-      setNavId('categories');
-      scrollToId('categories');
-    } else if (id === 'listings') {
-      setNavId('listings');
+      setNavId("categories");
+      scrollToId("categories");
+    } else if (id === "listings") {
+      setNavId("listings");
       pushPath(LISTINGS_PAGE_PATH);
       setPathname(normalizePathname(LISTINGS_PAGE_PATH));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
-      setNavId('home');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setNavId("home");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
 
@@ -460,6 +503,8 @@ function Shell() {
   const shopRoute = !!shopMatch?.userId;
   const listingMatch = matchListingPath(pathname);
   const listingRoute = !!listingMatch?.listingId;
+  const externalListingMatch = matchExternalListingPath(pathname);
+  const externalListingRoute = !!externalListingMatch?.listingId;
   const checkoutMatch = matchCheckoutPath(pathname);
   const checkoutRoute = !!checkoutMatch?.listingId;
   const sellersRoute = isSellersPagePath(pathname);
@@ -467,28 +512,35 @@ function Shell() {
   const myFavouritesRoute = isMyFavouritesPagePath(pathname);
   const footerInfoPath = matchFooterInfoPath(pathname);
   const footerInfoRoute = !!footerInfoPath;
-  const isListings = page === 'listings';
+  const oauthCallbackRoute = isOAuthCallbackPath(pathname);
+  const claimMatch = matchClaimPath(pathname);
+  const claimRoute = !!claimMatch?.token;
+  const isListings = page === "listings";
   const pathNorm = normalizePathname(pathname);
   const isHomeMarketplace =
     !shopRoute &&
     !adminRoute &&
     !listingRoute &&
+    !externalListingRoute &&
     !checkoutRoute &&
     !sellersRoute &&
     !myAdsRoute &&
     !myFavouritesRoute &&
     !footerInfoRoute &&
+    !claimRoute &&
     isListings &&
-    pathNorm === '/';
+    pathNorm === "/";
   const isListingsStandalone =
     !shopRoute &&
     !adminRoute &&
     !listingRoute &&
+    !externalListingRoute &&
     !checkoutRoute &&
     !sellersRoute &&
     !myAdsRoute &&
     !myFavouritesRoute &&
     !footerInfoRoute &&
+    !claimRoute &&
     isListings &&
     isListingsPagePath(pathname);
   const headerNavId =
@@ -496,19 +548,52 @@ function Shell() {
     adminRoute ||
     shopRoute ||
     listingRoute ||
+    externalListingRoute ||
     checkoutRoute ||
     sellersRoute ||
     myAdsRoute ||
     myFavouritesRoute ||
-    footerInfoRoute
-      ? ''
+    footerInfoRoute ||
+    claimRoute
+      ? ""
       : isListingsStandalone
-        ? 'listings'
+        ? "listings"
         : navId;
+
+  if (oauthCallbackRoute) {
+    return (
+      <div
+        dir={isRtl ? "rtl" : "ltr"}
+        lang={locale}
+        className="min-h-screen bg-slate-50 text-slate-900 antialiased"
+      >
+        <OAuthCallbackPage onSuccess={handleAuthSuccess} onGoHome={goHome} />
+      </div>
+    );
+  }
+
+  if (claimRoute) {
+    return (
+      <div
+        dir={isRtl ? "rtl" : "ltr"}
+        lang={locale}
+        className="min-h-screen bg-slate-50 text-slate-900 antialiased"
+      >
+        <ListingClaimPage
+          token={claimMatch.token}
+          onGoHome={goHome}
+          onClaimed={(listingId) => {
+            if (listingId) goListingDetail(listingId);
+            else goHome();
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div
-      dir={isRtl ? 'rtl' : 'ltr'}
+      dir={isRtl ? "rtl" : "ltr"}
       lang={locale}
       className="min-h-screen bg-slate-50 text-slate-900 antialiased"
     >
@@ -560,118 +645,146 @@ function Shell() {
         !sellersRoute &&
         !footerInfoRoute &&
         listingRoute && (
-        <ProductDetailPage
-          listingId={listingMatch.listingId}
-          onBack={closeListingDetail}
-          onPlay={openVideoPlayer}
-          onVisitShop={goShop}
-          onRequireLogin={() => requireLoginForContactSeller(listingMatch.listingId)}
-          onOpenMessages={(threadId) => openMessages(threadId)}
-          onEdit={(ad) => {
-            if (!user) {
-              requireLogin();
-              return;
+          <ProductDetailPage
+            listingId={listingMatch.listingId}
+            onBack={closeListingDetail}
+            onPlay={openVideoPlayer}
+            onVisitShop={goShop}
+            onRequireLogin={() =>
+              requireLoginForContactSeller(listingMatch.listingId)
             }
-            setEditingAd(ad);
-          }}
-        />
-      )}
+            onOpenMessages={(threadId) => openMessages(threadId)}
+            onEdit={(ad) => {
+              if (!user) {
+                requireLogin();
+                return;
+              }
+              setEditingAd(ad);
+            }}
+          />
+        )}
+
+      {!shopRoute &&
+        !adminRoute &&
+        !checkoutRoute &&
+        !sellersRoute &&
+        !footerInfoRoute &&
+        externalListingRoute && (
+          <ExternalProductDetailPage
+            listingId={externalListingMatch.listingId}
+            onBack={closeListingDetail}
+          />
+        )}
 
       {!shopRoute &&
         !adminRoute &&
         !checkoutRoute &&
         !listingRoute &&
+        !externalListingRoute &&
         !footerInfoRoute &&
         sellersRoute && (
-        <TopSellersPage
-          onClose={resetPathToHome}
-          onNavigateHome={resetPathToHome}
-          onVisitShop={goShop}
-        />
-      )}
+          <TopSellersPage
+            onClose={resetPathToHome}
+            onNavigateHome={resetPathToHome}
+            onVisitShop={goShop}
+          />
+        )}
 
-      {!shopRoute && !checkoutRoute && !sellersRoute && !footerInfoRoute && adminRoute && (
-        <main className="min-h-screen">
-          <AdminDashboard onRequireLogin={requireLogin} onNavigateHome={resetPathToHome} />
-        </main>
-      )}
+      {!shopRoute &&
+        !checkoutRoute &&
+        !sellersRoute &&
+        !footerInfoRoute &&
+        adminRoute && (
+          <main className="min-h-screen">
+            <AdminDashboard
+              onRequireLogin={requireLogin}
+              onNavigateHome={resetPathToHome}
+            />
+          </main>
+        )}
 
       {!shopRoute &&
         !adminRoute &&
         !listingRoute &&
+        !externalListingRoute &&
         !checkoutRoute &&
         !sellersRoute &&
         !myAdsRoute &&
         !myFavouritesRoute &&
         !footerInfoRoute &&
         isListings && (
-        <main>
-          <Home
-            isHomeMarketplace={isHomeMarketplace}
-            isListingsStandalone={isListingsStandalone}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            category={category}
-            onCategoryChange={setCategory}
-            cityFilter={cityFilter}
-            onCityChange={setCityFilter}
-            onHeroSearchSubmit={() => scrollToId('listings')}
-            onCreateAd={openCreateAd}
-            onRequireLogin={requireLogin}
-            onPlay={openVideoPlayer}
-            onOpenListing={goListingDetail}
-            onEditAd={(ad) => {
-              if (!user) {
-                requireLogin();
-                return;
+          <main>
+            <Home
+              isHomeMarketplace={isHomeMarketplace}
+              isListingsStandalone={isListingsStandalone}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              category={category}
+              onCategoryChange={setCategory}
+              cityFilter={cityFilter}
+              onCityChange={setCityFilter}
+              onHeroSearchSubmit={() => scrollToId("listings")}
+              onCreateAd={openCreateAd}
+              onRequireLogin={requireLogin}
+              onPlay={openVideoPlayer}
+              onOpenListing={goListingDetail}
+              onOpenExternalListing={goExternalListingDetail}
+              onEditAd={(ad) => {
+                if (!user) {
+                  requireLogin();
+                  return;
+                }
+                setEditingAd(ad);
+              }}
+              onVisitShop={goShop}
+              previewLimitHome={
+                isHomeMarketplace ? HOME_LISTINGS_PREVIEW : undefined
               }
-              setEditingAd(ad);
-            }}
-            onVisitShop={goShop}
-            previewLimitHome={isHomeMarketplace ? HOME_LISTINGS_PREVIEW : undefined}
-            onViewAllHome={isHomeMarketplace ? goListingsPage : undefined}
-            onViewAllSellers={goSellersPage}
-          />
-        </main>
-      )}
+              onViewAllHome={isHomeMarketplace ? goListingsPage : undefined}
+              onViewAllSellers={goSellersPage}
+            />
+          </main>
+        )}
 
       {!shopRoute &&
         !adminRoute &&
         !listingRoute &&
+        !externalListingRoute &&
         !checkoutRoute &&
         !sellersRoute &&
         !footerInfoRoute &&
         myAdsRoute && (
-        <main className="min-h-screen pt-4">
-          <MyAdsPage
-            onRequireLogin={requireLogin}
-            onEditAd={(ad) => {
-              if (!user) {
-                requireLogin();
-                return;
-              }
-              setEditingAd(ad);
-            }}
-            onCreateAd={openCreateAd}
-          />
-        </main>
-      )}
+          <main className="min-h-screen pt-4">
+            <MyAdsPage
+              onRequireLogin={requireLogin}
+              onEditAd={(ad) => {
+                if (!user) {
+                  requireLogin();
+                  return;
+                }
+                setEditingAd(ad);
+              }}
+              onCreateAd={openCreateAd}
+            />
+          </main>
+        )}
 
       {!shopRoute &&
         !adminRoute &&
         !listingRoute &&
+        !externalListingRoute &&
         !checkoutRoute &&
         !sellersRoute &&
         !footerInfoRoute &&
         myFavouritesRoute && (
-        <main className="min-h-screen pt-4">
-          <MyFavouritesPage
-            onRequireLogin={requireLogin}
-            onOpenListing={goListingDetail}
-            onBrowseListings={goListingsPage}
-          />
-        </main>
-      )}
+          <main className="min-h-screen pt-4">
+            <MyFavouritesPage
+              onRequireLogin={requireLogin}
+              onOpenListing={goListingDetail}
+              onBrowseListings={goListingsPage}
+            />
+          </main>
+        )}
 
       {!shopRoute && !adminRoute && footerInfoRoute && (
         <FooterInfoPage

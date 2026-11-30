@@ -25,6 +25,11 @@ async function issueTokens(user) {
   return { accessToken, refreshToken };
 }
 
+export async function issueSession(user) {
+  const tokens = await issueTokens(user);
+  return { user: mapUser(user), ...tokens };
+}
+
 export const authService = {
   async register({ phone, password }) {
     if (!password || password.length < 6) {
@@ -52,7 +57,7 @@ export const authService = {
     if (!password) throw new ValidationError('Please enter your password.');
     const phoneNumber = validateMoroccoPhone(phone);
     const user = await userRepository.findByPhone(phoneNumber);
-    if (!user) {
+    if (!user || !user.passwordHash) {
       throw new AuthenticationError('Wrong phone number or password.');
     }
     const valid = await bcrypt.compare(password, user.passwordHash);

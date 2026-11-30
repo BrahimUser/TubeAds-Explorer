@@ -36,10 +36,33 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum ExternalListingStatus {
+  PENDING_REVIEW
+  ACTIVE
+  EXPIRED
+  REMOVED
+  UNAVAILABLE
+  REJECTED
+}
+
+enum ExternalDisplayMode {
+  OWN_ONLY
+  EXTERNAL_ONLY
+  BOTH
+}
+
+enum ExternalFetchStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
 model User {
   id               String   @id @default(uuid())
-  phoneNumber      String   @unique @map("phone_number") @db.VarChar(20)
-  passwordHash     String   @map("password_hash") @db.VarChar(255)
+  phoneNumber      String?  @unique @map("phone_number") @db.VarChar(20)
+  passwordHash     String?  @map("password_hash") @db.VarChar(255)
+  email            String?  @unique @map("email") @db.VarChar(255)
   displayName      String   @default("") @map("display_name") @db.VarChar(255)
   role             UserRole @default(USER)
   isPro            Boolean  @default(false) @map("is_pro")
@@ -51,6 +74,8 @@ model User {
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   refreshTokens          RefreshToken[]
+  oauthAccounts          OAuthAccount[]
+  oauthLoginCodes        OAuthLoginCode[]
   listings               Listing[]
   favorites              Favorite[]
   buyerThreads           ChatThread[]             @relation("BuyerThreads")
@@ -62,8 +87,40 @@ model User {
   buyerOrders            Order[]                  @relation("BuyerOrders")
   sellerOrders           Order[]                  @relation("SellerOrders")
   uploads                Upload[]
+  listingComments        ListingComment[]
 
   @@map("users")
+}
+
+/// Linked Google / Facebook identities. Unique per provider + provider user id.
+model OAuthAccount {
+  id                String   @id @default(uuid())
+  userId            String   @map("user_id")
+  provider          String   @db.VarChar(32)
+  providerAccountId String   @map("provider_account_id") @db.VarChar(255)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+/// One-time codes exchanged by the SPA after the OAuth redirect (avoids putting JWTs in the URL).
+model OAuthLoginCode {
+  id        String   @id @default(uuid())
+  codeHash  String   @unique @map("code_hash") @db.VarChar(64)
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("oauth_login_codes")
 }
 
 model RefreshToken {
@@ -104,12 +161,48 @@ model Listing {
   threads  ChatThread[]
   orders   Order[]
   messages ChatMessage[]
+  comments ListingComment[]
+  claimTokens ListingClaimToken[]
 
   @@index([status, createdAt(sort: Desc)])
   @@index([ownerId, createdAt(sort: Desc)])
   @@index([category])
   @@index([city])
   @@map("listings")
+}
+
+/// One-time link for AI-draft sellers to edit the listing and claim ownership with phone+password.
+model ListingClaimToken {
+  id        String    @id @default(uuid())
+  listingId String    @map("listing_id")
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+  @@index([expiresAt])
+  @@map("listing_claim_tokens")
+}
+
+model ListingComment {
+  id         String   @id @default(uuid())
+  listingId  String   @map("listing_id")
+  authorId   String?  @map("author_id")
+  guestName  String?  @map("guest_name") @db.VarChar(100)
+  guestEmail String?  @map("guest_email") @db.VarChar(255)
+  body       String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, createdAt(sort: Desc)])
+  @@index([authorId])
+  @@map("listing_comments")
 }
 
 model ListingImage {
@@ -275,4 +368,164 @@ model Upload {
 
   @@index([userId])
   @@map("uploads")
+}
+
+model ExternalSource {
+  id          String   @id @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  enabled     Boolean  @default(false)
+  configJson  Json?    @map("config_json")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  listings ExternalListing[]
+  mappings ExternalCategoryMapping[]
+  fetches  ExternalListingFetch[]
+
+  @@map("external_sources")
+}
+
+model ExternalGlobalConfig {
+  id                    String              @id @default("default") @db.VarChar(20)
+  externalEnabledGlobally Boolean           @default(false) @map("external_enabled_globally")
+  defaultMaxListings    Int                 @default(5) @map("default_max_listings")
+  defaultDisplayMode    ExternalDisplayMode @default(BOTH) @map("default_display_mode")
+  listingTtlDays        Int                 @default(30) @map("listing_ttl_days")
+  ogMetadataFetchEnabled Boolean            @default(false) @map("og_metadata_fetch_enabled")
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+
+  @@map("external_global_config")
+}
+
+model ExternalCategoryConfig {
+  categoryId       String               @id @map("category_id") @db.VarChar(50)
+  enabled          Boolean              @default(false)
+  maxListings      Int                  @default(5) @map("max_listings")
+  displayMode      ExternalDisplayMode? @map("display_mode")
+  enabledSourceIds Json                 @default("[]") @map("enabled_source_ids")
+  sourcePriority   Json                 @default("[\"manual\",\"avito_ma\"]") @map("source_priority")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  @@map("external_category_config")
+}
+
+model ExternalCategoryMapping {
+  id                   String  @id @default(uuid())
+  categoryId           String  @map("category_id") @db.VarChar(50)
+  sourceId             String  @map("source_id") @db.VarChar(50)
+  externalPathOrSlug   String  @default("") @map("external_path_or_slug") @db.VarChar(512)
+  searchKeywords       String  @default("") @map("search_keywords") @db.VarChar(500)
+  searchUrlTemplate    String  @default("") @map("search_url_template") @db.VarChar(512)
+
+  source ExternalSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, sourceId])
+  @@index([categoryId])
+  @@map("external_category_mappings")
+}
+
+model ExternalListing {
+  id           String                @id @default(uuid())
+  sourceId     String                @map("source_id") @db.VarChar(50)
+  externalId   String                @map("external_id") @db.VarChar(255)
+  categoryId   String                @map("category_id") @db.VarChar(50)
+  title        String                @db.VarChar(500)
+  description  String?               @db.Text
+  priceCents   Int?                  @map("price_cents")
+  currency     String                @default("MAD") @db.VarChar(3)
+  location     String                @default("") @db.VarChar(200)
+  thumbnailUrl String                @default("") @map("thumbnail_url") @db.VarChar(512)
+  sellerName   String                @default("") @map("seller_name") @db.VarChar(255)
+  originalUrl  String                @map("original_url") @db.VarChar(1024)
+  publishedAt  DateTime?             @map("published_at")
+  collectedAt  DateTime              @default(now()) @map("collected_at")
+  expiresAt    DateTime?             @map("expires_at")
+  status       ExternalListingStatus @default(PENDING_REVIEW)
+  rawMetadata  Json?                 @map("raw_metadata")
+  reviewedBy   String?               @map("reviewed_by") @db.VarChar(36)
+  reviewedAt   DateTime?             @map("reviewed_at")
+  createdAt    DateTime              @default(now()) @map("created_at")
+  updatedAt    DateTime              @updatedAt @map("updated_at")
+
+  source ExternalSource        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  images ExternalListingImage[]
+
+  @@unique([sourceId, externalId])
+  @@index([categoryId, status, collectedAt(sort: Desc)])
+  @@index([status])
+  @@map("external_listings")
+}
+
+model ExternalListingImage {
+  id        String @id @default(uuid())
+  listingId String @map("listing_id")
+  url       String @db.VarChar(512)
+  sortOrder Int    @default(0) @map("sort_order")
+
+  listing ExternalListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, sortOrder])
+  @@map("external_listing_images")
+}
+
+model ExternalListingFetch {
+  id           String              @id @default(uuid())
+  sourceId     String?             @map("source_id") @db.VarChar(50)
+  categoryId   String?             @map("category_id") @db.VarChar(50)
+  status       ExternalFetchStatus @default(RUNNING)
+  fetchedCount Int                 @default(0) @map("fetched_count")
+  addedCount   Int                 @default(0) @map("added_count")
+  updatedCount Int                 @default(0) @map("updated_count")
+  removedCount Int                 @default(0) @map("removed_count")
+  rejectedCount Int                @default(0) @map("rejected_count")
+  duplicateCount Int               @default(0) @map("duplicate_count")
+  lastError    String?             @map("last_error") @db.Text
+  startedAt    DateTime            @default(now()) @map("started_at")
+  finishedAt   DateTime?           @map("finished_at")
+
+  source ExternalSource?           @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  events ExternalListingFetchEvent[]
+
+  @@index([startedAt(sort: Desc)])
+  @@map("external_listing_fetches")
+}
+
+model ExternalListingFetchEvent {
+  id        String   @id @default(uuid())
+  fetchId   String   @map("fetch_id")
+  level     String   @default("info") @db.VarChar(20)
+  message   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  fetch ExternalListingFetch @relation(fields: [fetchId], references: [id], onDelete: Cascade)
+
+  @@index([fetchId, createdAt(sort: Asc)])
+  @@map("external_listing_fetch_events")
+}
+
+enum AiListingJobStatus {
+  QUEUED
+  ENRICHING
+  RENDERING
+  UPLOADING
+  CREATED
+  FAILED
+}
+
+/// Admin-triggered AI draft jobs (OpenAI enrich + 30s video + PENDING listing).
+model AiListingJob {
+  id                String             @id @default(uuid())
+  externalListingId String             @map("external_listing_id") @db.VarChar(36)
+  status            AiListingJobStatus @default(QUEUED)
+  listingId         String?            @map("listing_id") @db.VarChar(36)
+  error             String?            @db.Text
+  payload           Json?
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([externalListingId])
+  @@map("ai_listing_jobs")
 }

@@ -1,5 +1,6 @@
 import { AppError } from '../utils/AppError.js';
 import { error as errorResponse } from '../utils/ApiResponse.js';
+import { OAuthFlowError } from '../oauth/oauthErrors.js';
 
 export function notFoundHandler(req, res) {
   return errorResponse(res, `Route ${req.method} ${req.originalUrl} not found`, [], 404);
@@ -10,6 +11,10 @@ export function errorHandler(err, req, res, next) {
 
   if (err instanceof AppError) {
     return errorResponse(res, err.message, err.errors, err.statusCode);
+  }
+
+  if (err instanceof OAuthFlowError) {
+    return errorResponse(res, 'OAuth login failed', [], 401);
   }
 
   if (err.name === 'ValidationError' || err.type === 'entity.parse.failed') {

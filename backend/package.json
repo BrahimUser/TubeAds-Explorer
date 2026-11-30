@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node server.js",
+    "test": "node --test src/oauth/",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
@@ -16,6 +17,9 @@
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
     "youtube:oauth": "node scripts/youtube-oauth-setup.js",
+    "external:sync": "node scripts/external-sync.js",
+    "external:seed-config": "node prisma/seed-external-config.js",
+    "ai:draft": "node scripts/ai-draft.js",
     "package:o2switch": "bash scripts/package-o2switch.sh"
   },
   "dependencies": {

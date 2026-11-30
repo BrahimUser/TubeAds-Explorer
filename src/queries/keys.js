@@ -31,4 +31,22 @@ export const queryKeys = {
     threads: (uid) => [...queryKeys.chat.all, 'threads', uid ?? ''],
     messages: (threadId) => [...queryKeys.chat.all, 'messages', threadId ?? ''],
   },
+  external: {
+    all: ['external'],
+    details: () => [...queryKeys.external.all, 'detail'],
+    detail: (id) => [...queryKeys.external.details(), id ?? ''],
+    list: (filters) => [...queryKeys.external.all, 'list', filters ?? {}],
+    config: (categoryId) => [...queryKeys.external.all, 'config', categoryId ?? 'all'],
+    adminConfig: () => [...queryKeys.external.all, 'adminConfig'],
+    adminList: (filters) => [...queryKeys.external.all, 'adminList', filters ?? {}],
+    fetches: () => [...queryKeys.external.all, 'fetches'],
+  },
+  aiDrafts: {
+    all: ['ai-drafts'],
+    jobs: (filters) => [...queryKeys.aiDrafts.all, 'jobs', filters ?? {}],
+  },
+  comments: {
+    all: ['comments'],
+    list: (listingId) => [...queryKeys.comments.all, 'list', listingId ?? ''],
+  },
 };

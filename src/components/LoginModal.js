@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from './Icons';
 import { useAuth } from '../context/AuthContext';
 import { buildMoroccoE164, mapFirebaseAuthError } from '../services/phonePasswordAuth';
+import { startOAuthLogin } from '../services/oauthAuth';
 import { useLogin, useRegister } from '../mutations/useAuth';
+import SocialLoginButtons from './SocialLoginButtons';
 
 /**
  * Phone + password (no SMS). Session = JWT tokens in localStorage.
@@ -26,8 +28,9 @@ export default function LoginModal({ open, authIntent = 'signin', onClose, onSig
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState(null);
+  const [oauthStarting, setOauthStarting] = useState(false);
 
-  const busy = loginMutation.isPending || registerMutation.isPending;
+  const busy = loginMutation.isPending || registerMutation.isPending || oauthStarting;
 
   useEffect(() => {
     if (!open) {
@@ -37,6 +40,7 @@ export default function LoginModal({ open, authIntent = 'signin', onClose, onSig
       setShowPassword(false);
       setShowConfirm(false);
       setError(null);
+      setOauthStarting(false);
     }
   }, [open, authIntent]);
 
@@ -119,6 +123,15 @@ export default function LoginModal({ open, authIntent = 'signin', onClose, onSig
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 px-6 py-6 sm:px-8 sm:pb-8">
+          <SocialLoginButtons
+            disabled={busy}
+            t={t}
+            onStart={(provider) => {
+              setError(null);
+              setOauthStarting(true);
+              startOAuthLogin(provider);
+            }}
+          />
           <div className="space-y-2">
             <label htmlFor="auth-phone" className="block text-sm font-semibold text-slate-800">
               {t('authModal.phoneLabel')}

@@ -8,8 +8,8 @@ function toAuthUser(profile) {
     uid: profile.id || profile.uid,
     id: profile.id || profile.uid,
     phoneNumber: profile.phoneNumber,
-    displayName: profile.displayName || profile.phoneNumber,
-    email: null,
+    displayName: profile.displayName || profile.phoneNumber || profile.email,
+    email: profile.email || null,
   };
 }
 

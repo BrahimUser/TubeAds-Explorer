@@ -13,3 +13,7 @@ export const loginValidator = [
 export const refreshValidator = [
   body('refreshToken').notEmpty().withMessage('Refresh token is required'),
 ];
+
+export const oauthCompleteValidator = [
+  body('code').trim().notEmpty().withMessage('OAuth login code is required').isLength({ min: 16, max: 128 }),
+];

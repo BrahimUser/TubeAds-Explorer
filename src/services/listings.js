@@ -114,6 +114,7 @@ export function parseAd(id, raw) {
     thumbnailUrl,
     imageUrls,
     ownerUid: String(raw.ownerUid ?? raw.ownerId ?? raw.owner_uid ?? ''),
+    isAiDraft: Boolean(raw.isAiDraft),
     owner: raw.owner && typeof raw.owner === 'object'
       ? {
           displayName: String(raw.owner.displayName ?? ''),
@@ -162,7 +163,8 @@ export async function deleteAd(adId) {
 
 export async function approveListing(adId) {
   if (!adId) throw new Error('Missing adId');
-  await api.post(`/listings/${adId}/approve`);
+  const res = await api.post(`/listings/${adId}/approve`);
+  return unwrap(res);
 }
 
 export async function rejectListing(adId) {
